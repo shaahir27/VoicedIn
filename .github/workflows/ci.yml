@@ -42,3 +42,58 @@ jobs:
 
       - name: Build frontend
         run: npm --prefix frontend run build
+
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Trigger Render deploys when not already auto-triggered
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          node <<'EOF'
+          const key = (process.env.RENDER_API_KEY || '').trim();
+          const sha = (process.env.TARGET_SHA || '').trim();
+          if (!key) {
+            console.log('RENDER_API_KEY secret is not configured; skipping auto-deploy.');
+            process.exit(0);
+          }
+
+          const services = [
+            { name: 'VoicedIn', id: 'srv-d7d6cdpf9bms73806pq0' },
+            { name: 'VoicedIn2', id: 'srv-d7d6m028qa3s73bfevi0' },
+          ];
+
+          for (const svc of services) {
+            const headers = { Authorization: `Bearer ${key}`, Accept: 'application/json' };
+            const listRes = await fetch(`https://api.render.com/v1/services/${svc.id}/deploys?limit=3`, { headers });
+            if (!listRes.ok) {
+              console.error(`Failed to list deploys for ${svc.name}: ${listRes.status}`);
+              process.exit(1);
+            }
+            const recent = await listRes.json();
+            const existing = Array.isArray(recent) && recent.find((item) => item.deploy?.commit?.id === sha);
+            if (existing) {
+              console.log(`${svc.name} already has deploy ${existing.deploy.id} (${existing.deploy.status}) for ${sha.slice(0, 7)}`);
+              continue;
+            }
+
+            const triggerRes = await fetch(`https://api.render.com/v1/services/${svc.id}/deploys`, {
+              method: 'POST',
+              headers: { ...headers, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ clearCache: 'do_not_clear' }),
+            });
+            const body = await triggerRes.json().catch(() => ({}));
+            if (!triggerRes.ok) {
+              console.error(`Failed to trigger deploy for ${svc.name}: ${triggerRes.status}`, body);
+              process.exit(1);
+            }
+            const depId = body.id || body.deploy?.id;
+            const depStatus = body.status || body.deploy?.status;
+            console.log(`Triggered ${svc.name} deploy ${depId} (${depStatus}) for ${sha.slice(0, 7)}`);
+          }
+          EOF
