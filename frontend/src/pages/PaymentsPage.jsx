@@ -26,7 +26,7 @@ export default function PaymentsPage() {
         await markAsPaid(showPayModal.id, payDate, payMethod);
         showToast(`Payment recorded for ${showPayModal.number}`);
         setShowPayModal(null);
-      } catch (err) {
+      } catch {
         showToast('Failed to record payment', 'error');
       }
     }

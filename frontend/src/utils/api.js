@@ -1,5 +1,7 @@
 import { clearAuthToken, getAuthToken } from './authToken';
 
+export const UNAUTHORIZED_EVENT = 'voicedin:unauthorized';
+
 function normalizeApiUrl(value) {
     const fallback = import.meta.env?.PROD ? 'https://voicedin.onrender.com/api' : 'http://localhost:5000/api';
     const rawUrl = (value || fallback).trim().replace(/\/+$/, '');
@@ -13,6 +15,13 @@ export function assetUrl(path) {
     if (!path) return '';
     if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
     return `${API_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+function handleUnauthorized() {
+    clearAuthToken();
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+    }
 }
 
 async function readErrorMessage(response) {
@@ -35,6 +44,21 @@ async function readErrorMessage(response) {
     }
 }
 
+async function readBlobErrorMessage(blob) {
+    try {
+        const text = await blob.text();
+        if (!text) return 'Download failed';
+        try {
+            const data = JSON.parse(text);
+            return data.message || data.error || 'Download failed';
+        } catch {
+            return text.slice(0, 300);
+        }
+    } catch {
+        return 'Download failed';
+    }
+}
+
 export async function fetchApi(endpoint, options = {}) {
     const token = getAuthToken();
     const headers = {
@@ -51,10 +75,7 @@ export async function fetchApi(endpoint, options = {}) {
 
         if (!response.ok) {
             if (response.status === 401) {
-                // Handle unauthorized (token expired, etc)
-                clearAuthToken();
-                // You might want to reload or emit an event here in a real app
-                // window.location.href = '/login'; 
+                handleUnauthorized();
             }
             throw new Error(await readErrorMessage(response));
         }
@@ -84,7 +105,7 @@ export async function fetchBlob(endpoint, options = {}) {
 
         if (!response.ok) {
             if (response.status === 401) {
-                clearAuthToken();
+                handleUnauthorized();
             }
             throw new Error(await readErrorMessage(response));
         }
@@ -113,21 +134,6 @@ export async function fetchBlob(endpoint, options = {}) {
     }
 }
 
-async function readBlobErrorMessage(blob) {
-    try {
-        const text = await blob.text();
-        if (!text) return 'Download failed';
-        try {
-            const data = JSON.parse(text);
-            return data.message || data.error || 'Download failed';
-        } catch {
-            return text.slice(0, 300);
-        }
-    } catch {
-        return 'Download failed';
-    }
-}
-
 export const api = {
     request: (endpoint, options = {}) => fetchApi(endpoint, options),
     get: (endpoint) => fetchApi(endpoint, { method: 'GET' }),
@@ -137,7 +143,6 @@ export const api = {
     delete: (endpoint) => fetchApi(endpoint, { method: 'DELETE' }),
     download: (endpoint, expectedTypes = []) => fetchBlob(endpoint, { method: 'GET', expectedTypes }),
     upload: async (endpoint, formData) => {
-        // For file uploads, don't set Content-Type header (browser sets it automatically with boundary)
         const token = getAuthToken();
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -149,7 +154,7 @@ export const api = {
 
         if (!response.ok) {
             if (response.status === 401) {
-                clearAuthToken();
+                handleUnauthorized();
             }
             throw new Error(await readErrorMessage(response));
         }

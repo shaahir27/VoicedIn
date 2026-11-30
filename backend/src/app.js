@@ -1,30 +1,52 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import config from './config/index.js';
 import pool from './db/pool.js';
 import { errorHandler } from './middleware/errorHandler.js';
-import { ensureSupabaseBuckets, isSupabaseConfigured } from './services/storageService.js';
+import { ensureSupabaseBuckets, isSupabaseConfigured, pingSupabaseRest } from './modules/storage/storage.service.js';
 
-// Route imports
-import authRoutes from './routes/auth.js';
-import userRoutes from './routes/users.js';
-import businessProfileRoutes from './routes/businessProfile.js';
-import clientRoutes from './routes/clients.js';
-import invoiceRoutes from './routes/invoices.js';
-import paymentRoutes from './routes/payments.js';
-import templateRoutes from './routes/templates.js';
-import dashboardRoutes from './routes/dashboard.js';
-import exportRoutes from './routes/exports.js';
-import shareLinkRoutes from './routes/shareLinks.js';
-import subscriptionRoutes from './routes/subscription.js';
-import settingsRoutes from './routes/settings.js';
-import godmodeRoutes from './routes/godmode.js';
+import authRoutes from './modules/auth/auth.routes.js';
+import userRoutes from './modules/users/users.routes.js';
+import businessProfileRoutes from './modules/business-profile/businessProfile.routes.js';
+import settingsRoutes from './modules/business-profile/settings.routes.js';
+import clientRoutes from './modules/clients/clients.routes.js';
+import invoiceRoutes from './modules/invoices/invoices.routes.js';
+import paymentRoutes from './modules/payments/payments.routes.js';
+import templateRoutes from './modules/templates/templates.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
+import exportRoutes from './modules/exports/exports.routes.js';
+import shareLinkRoutes from './modules/share-links/shareLinks.routes.js';
+import subscriptionRoutes from './modules/subscription/subscription.routes.js';
+import godmodeRoutes from './modules/godmode/godmode.routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 const app = express();
+
+if (config.nodeEnv === 'production') {
+    app.set('trust proxy', 1);
+}
+
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: () => config.nodeEnv === 'test',
+    message: { success: false, message: 'Too many authentication attempts. Please try again later.' },
+});
+
+const godmodeLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: () => config.nodeEnv === 'test',
+    message: { success: false, message: 'Too many admin requests. Please try again later.' },
+});
 
 function apiStatus(req, res) {
     res.type('application/json').json({
@@ -91,6 +113,9 @@ async function healthCheck(req, res) {
             }
         }
 
+        const isKeepalive = req.query.keepalive === '1' || req.query.keepalive === 'true';
+        const rest = isKeepalive ? await pingSupabaseRest() : undefined;
+
         const migrationReady = !config.migrationRequiredVersion || latestMigration >= config.migrationRequiredVersion;
         const storageReady = !storage.enabled || storage.bucketsReady;
         const schemaReady = missingTables.length === 0 && missingConstraints.length === 0 && migrationReady && storageReady;
@@ -105,6 +130,7 @@ async function healthCheck(req, res) {
                 latestMigration,
                 requiredMigration: config.migrationRequiredVersion || null,
                 storage,
+                ...(rest ? { rest } : {}),
                 timestamp: new Date().toISOString(),
             });
         }
@@ -114,6 +140,7 @@ async function healthCheck(req, res) {
             database: 'ok',
             latestMigration,
             storage,
+            ...(rest ? { rest } : {}),
             timestamp: new Date().toISOString(),
         });
     } catch (err) {
@@ -127,14 +154,15 @@ async function healthCheck(req, res) {
     }
 }
 
-// ── Middleware ──
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 app.use(cors({
     origin(origin, callback) {
         if (!origin || config.frontendUrls.includes(origin)) {
             callback(null, true);
             return;
         }
-
         callback(new Error(`Origin ${origin} is not allowed by CORS`));
     },
     credentials: true,
@@ -145,17 +173,14 @@ app.use(cors({
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Backend home/status routes. Keep these before API routers and the 404 handler.
 app.get('/', apiStatus);
 app.get('/api', apiStatus);
 app.get('/health', healthCheck);
 app.get('/api/health', healthCheck);
 
-// Static file serving for uploads
 app.use('/uploads', express.static(path.join(__dirname, '..', config.uploadDir)));
 
-// ── Routes ──
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/business-profile', businessProfileRoutes);
 app.use('/api/clients', clientRoutes);
@@ -167,14 +192,12 @@ app.use('/api/exports', exportRoutes);
 app.use('/api/share-links', shareLinkRoutes);
 app.use('/api/subscription', subscriptionRoutes);
 app.use('/api/settings', settingsRoutes);
-app.use('/api/godmode', godmodeRoutes);
+app.use('/api/godmode', godmodeLimiter, godmodeRoutes);
 
-// 404 handler
 app.use((req, res) => {
     res.status(404).json({ success: false, message: 'Endpoint not found' });
 });
 
-// Error handler
 app.use(errorHandler);
 
 export default app;

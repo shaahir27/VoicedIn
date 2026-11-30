@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Lock, Mail, User } from 'lucide-react';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import Logo from '../components/brand/Logo';
 import Button from '../components/ui/Button';
@@ -66,6 +66,13 @@ export default function SignupPage() {
 
       <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-12">
         <div className="w-full max-w-md">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50 transition-colors mb-6"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to home
+          </Link>
           <div className="lg:hidden mb-8">
             <Logo size="lg" />
           </div>
@@ -80,7 +87,7 @@ export default function SignupPage() {
             <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" className="w-4 h-4 mt-0.5 rounded border-slate-300 text-primary-500 focus:ring-primary-500" required />
               <span className="text-sm text-slate-500">
-                I agree to the <a href="#" className="text-primary-500 font-medium">Terms of Service</a> and <a href="#" className="text-primary-500 font-medium">Privacy Policy</a>
+                I agree to the <Link to="/terms" className="text-primary-500 hover:underline font-medium">Terms of Service</Link> and <Link to="/privacy" className="text-primary-500 hover:underline font-medium">Privacy Policy</Link>
               </span>
             </label>
 

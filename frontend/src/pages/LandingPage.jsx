@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   FileText, Zap, Users, CreditCard, Shield, Palette, ChevronDown, ChevronUp,
   ArrowRight, Star, Check, X, Clock, Download, BarChart3, Sparkles
@@ -43,7 +43,13 @@ const faqs = [
 ];
 
 export default function LandingPage() {
+  const { hash } = useLocation();
   const [openFaq, setOpenFaq] = useState(null);
+
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [hash]);
 
   return (
     <div className="min-h-screen bg-white">

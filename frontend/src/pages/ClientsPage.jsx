@@ -4,35 +4,14 @@ import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import SearchInput from '../components/ui/SearchInput';
 import Modal from '../components/ui/Modal';
-import Input from '../components/ui/Input';
 import EmptyState from '../components/ui/EmptyState';
 import { useInvoices } from '../context/InvoiceContext';
 import { useApp } from '../context/AppContext';
 import { formatCurrency } from '../utils/formatCurrency';
+import { normalizeClientForm, validateClientForm } from '../utils/validation';
+import ClientFormModal from '../features/clients/ClientFormModal';
 
-const gstPattern = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const emptyClientForm = { name: '', email: '', phone: '', companyName: '', gstNumber: '', address: '' };
-
-function normalizeClientForm(client) {
-  return {
-    name: (client.name || '').trim(),
-    email: (client.email || '').trim(),
-    phone: (client.phone || '').trim(),
-    companyName: (client.companyName || '').trim(),
-    gstNumber: (client.gstNumber || '').trim().toUpperCase(),
-    address: (client.address || '').trim(),
-  };
-}
-
-function validateClientForm(client) {
-  if (!client.name) throw new Error('Client name is required');
-  if (!client.companyName) throw new Error('Company name is required');
-  if (client.email && !emailPattern.test(client.email)) throw new Error('Enter a valid email address');
-  if (!client.gstNumber) throw new Error('GST number is required');
-  if (!gstPattern.test(client.gstNumber)) throw new Error('Enter a valid GST number');
-  if (!client.address) throw new Error('Address is required');
-}
 
 function getClientCompany(client) {
   return client.companyName || client.company || '';
@@ -123,10 +102,6 @@ export default function ClientsPage() {
     }
   };
 
-  const requestDeleteClient = (client) => {
-    setClientPendingDelete(client);
-  };
-
   const handleDeleteClient = async () => {
     const client = clientPendingDelete;
     if (!client) return;
@@ -168,76 +143,64 @@ export default function ClientsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
           {filtered.map(client => (
             <Card key={client.id} hover className="h-full flex flex-col">
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="w-11 h-11 rounded-xl bg-primary-50 flex items-center justify-center text-primary-600 font-bold text-lg shrink-0">
-                    {getClientInitial(client)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-800 truncate">{client.name}</p>
-                    <p className="text-xs text-slate-400 truncate">{getClientCompany(client)}</p>
-                  </div>
+              <div className="flex items-start gap-3 mb-4">
+                <div className="w-11 h-11 rounded-xl bg-primary-50 flex items-center justify-center text-primary-600 font-bold text-lg shrink-0">
+                  {getClientInitial(client)}
                 </div>
-                <div className="space-y-1.5 text-xs text-slate-500 mb-4 flex-1">
-                  <div className="flex items-center gap-1.5 min-w-0"><Mail className="w-3 h-3 shrink-0" /><span className="truncate">{client.email || 'No email'}</span></div>
-                  <div className="flex items-center gap-1.5 min-w-0"><Phone className="w-3 h-3 shrink-0" /><span className="truncate">{client.phone || 'No phone'}</span></div>
-                  <div className="flex items-center gap-1.5 min-w-0"><FileText className="w-3 h-3 shrink-0" /><span className="truncate">{getClientGst(client)}</span></div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-800 truncate">{client.name}</p>
+                  <p className="text-xs text-slate-400 truncate">{getClientCompany(client)}</p>
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
-                  <div>
-                    <p className="text-[10px] text-slate-400">Invoices</p>
-                    <p className="text-sm font-semibold text-slate-800">{client.totalInvoices}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400">Revenue</p>
-                    <p className="text-sm font-semibold text-emerald-600">{formatCurrency(client.totalRevenue)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400">Due</p>
-                    <p className={`text-sm font-semibold ${client.outstanding > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
-                      {formatCurrency(client.outstanding)}
-                    </p>
-                  </div>
+              </div>
+              <div className="space-y-1.5 text-xs text-slate-500 mb-4 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0"><Mail className="w-3 h-3 shrink-0" /><span className="truncate">{client.email || 'No email'}</span></div>
+                <div className="flex items-center gap-1.5 min-w-0"><Phone className="w-3 h-3 shrink-0" /><span className="truncate">{client.phone || 'No phone'}</span></div>
+                <div className="flex items-center gap-1.5 min-w-0"><FileText className="w-3 h-3 shrink-0" /><span className="truncate">{getClientGst(client)}</span></div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
+                <div>
+                  <p className="text-[10px] text-slate-400">Invoices</p>
+                  <p className="text-sm font-semibold text-slate-800">{client.totalInvoices}</p>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" icon={Eye} onClick={() => setViewClient(client)} className="flex-1 sm:flex-none">
-                    View
-                  </Button>
-                  <Button variant="secondary" size="sm" icon={Pencil} onClick={() => openEditClient(client)} className="flex-1 sm:flex-none">
-                    Edit
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    icon={Trash2}
-                    loading={deletingClientId === client.id}
-                    onClick={() => requestDeleteClient(client)}
-                    className="flex-1 sm:flex-none"
-                  >
-                    Delete
-                  </Button>
+                <div>
+                  <p className="text-[10px] text-slate-400">Revenue</p>
+                  <p className="text-sm font-semibold text-emerald-600">{formatCurrency(client.totalRevenue)}</p>
                 </div>
-              </Card>
+                <div>
+                  <p className="text-[10px] text-slate-400">Due</p>
+                  <p className={`text-sm font-semibold ${client.outstanding > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
+                    {formatCurrency(client.outstanding)}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" icon={Eye} onClick={() => setViewClient(client)} className="flex-1 sm:flex-none">View</Button>
+                <Button variant="secondary" size="sm" icon={Pencil} onClick={() => openEditClient(client)} className="flex-1 sm:flex-none">Edit</Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  icon={Trash2}
+                  loading={deletingClientId === client.id}
+                  onClick={() => setClientPendingDelete(client)}
+                  className="flex-1 sm:flex-none"
+                >
+                  Delete
+                </Button>
+              </div>
+            </Card>
           ))}
         </div>
       )}
 
-      {/* Add Client Modal */}
-      <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Add New Client" size="md">
-        <div className="space-y-4">
-          <Input label="Full Name" value={newClient.name} onChange={e => setNewClient({ ...newClient, name: e.target.value })} placeholder="Client name" required />
-          <Input label="Company Name" value={newClient.companyName} onChange={e => setNewClient({ ...newClient, companyName: e.target.value })} placeholder="Company name" required />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input label="Email" type="email" value={newClient.email} onChange={e => setNewClient({ ...newClient, email: e.target.value })} placeholder="email@example.com" />
-            <Input label="Phone" value={newClient.phone} onChange={e => setNewClient({ ...newClient, phone: e.target.value })} placeholder="+91 98765 43210" />
-          </div>
-          <Input label="GST Number" value={newClient.gstNumber} onChange={e => setNewClient({ ...newClient, gstNumber: e.target.value.toUpperCase() })} placeholder="22AAAAA0000A1Z5" required />
-          <Input label="Address" value={newClient.address} onChange={e => setNewClient({ ...newClient, address: e.target.value })} placeholder="Full address" required />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setShowAddModal(false)}>Cancel</Button>
-            <Button onClick={handleAddClient} disabled={!newClient.name || !newClient.companyName || !newClient.gstNumber || !newClient.address}>Add Client</Button>
-          </div>
-        </div>
-      </Modal>
+      <ClientFormModal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title="Add New Client"
+        submitLabel="Add Client"
+        client={newClient}
+        onChange={setNewClient}
+        onSubmit={handleAddClient}
+      />
 
       <Modal isOpen={Boolean(viewClient)} onClose={() => setViewClient(null)} title="Client Details" size="lg">
         {viewClient && (
@@ -254,7 +217,7 @@ export default function ClientsPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" icon={Pencil} onClick={() => openEditClient(viewClient)}>Edit</Button>
-                <Button variant="danger" size="sm" icon={Trash2} loading={deletingClientId === viewClient.id} onClick={() => requestDeleteClient(viewClient)}>Delete</Button>
+                <Button variant="danger" size="sm" icon={Trash2} loading={deletingClientId === viewClient.id} onClick={() => setClientPendingDelete(viewClient)}>Delete</Button>
               </div>
             </div>
 
@@ -288,30 +251,22 @@ export default function ClientsPage() {
         )}
       </Modal>
 
-      <Modal isOpen={Boolean(editingClient)} onClose={() => setEditingClient(null)} title="Update Client" size="md">
-        <div className="space-y-4">
-          <Input label="Full Name" value={editClient.name} onChange={e => setEditClient({ ...editClient, name: e.target.value })} placeholder="Client name" required />
-          <Input label="Company Name" value={editClient.companyName} onChange={e => setEditClient({ ...editClient, companyName: e.target.value })} placeholder="Company name" required />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input label="Email" type="email" value={editClient.email} onChange={e => setEditClient({ ...editClient, email: e.target.value })} placeholder="email@example.com" />
-            <Input label="Phone" value={editClient.phone} onChange={e => setEditClient({ ...editClient, phone: e.target.value })} placeholder="+91 98765 43210" />
-          </div>
-          <Input label="GST Number" value={editClient.gstNumber} onChange={e => setEditClient({ ...editClient, gstNumber: e.target.value.toUpperCase() })} placeholder="22AAAAA0000A1Z5" required />
-          <Input label="Address" value={editClient.address} onChange={e => setEditClient({ ...editClient, address: e.target.value })} placeholder="Full address" required />
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setEditingClient(null)}>Cancel</Button>
-            <Button onClick={handleUpdateClient} loading={savingClient} disabled={!editClient.name || !editClient.companyName || !editClient.gstNumber || !editClient.address}>Save Changes</Button>
-          </div>
-        </div>
-      </Modal>
+      <ClientFormModal
+        isOpen={Boolean(editingClient)}
+        onClose={() => setEditingClient(null)}
+        title="Update Client"
+        submitLabel="Save Changes"
+        client={editClient}
+        onChange={setEditClient}
+        onSubmit={handleUpdateClient}
+        loading={savingClient}
+      />
 
       <Modal isOpen={Boolean(clientPendingDelete)} onClose={() => setClientPendingDelete(null)} title="Delete Client" size="sm">
         {clientPendingDelete && (
           <div className="space-y-4">
             <div className="rounded-xl border border-red-100 bg-red-50 p-4">
-              <p className="text-sm font-semibold text-red-700">
-                Delete {clientPendingDelete.name}?
-              </p>
+              <p className="text-sm font-semibold text-red-700">Delete {clientPendingDelete.name}?</p>
               <p className="mt-1 text-sm text-red-600">
                 This removes the client card from your clients list. Existing invoices will keep their saved invoice details.
               </p>

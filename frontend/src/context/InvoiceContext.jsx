@@ -4,32 +4,29 @@ import { useAuth } from './AuthContext';
 
 const InvoiceContext = createContext(null);
 
+const EMPTY_STATS = {
+  totalInvoices: 0, totalRevenue: 0, pendingAmount: 0, overdueAmount: 0,
+  paidCount: 0, unpaidCount: 0, overdueCount: 0, draftCount: 0,
+};
+
 export function InvoiceProvider({ children }) {
   const { isAuthenticated } = useAuth();
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
   const [payments, setPayments] = useState([]);
-  const [stats, setStats] = useState({
-    totalInvoices: 0, totalRevenue: 0, pendingAmount: 0, overdueAmount: 0,
-    paidCount: 0, unpaidCount: 0, overdueCount: 0, draftCount: 0
-  });
+  const [stats, setStats] = useState(EMPTY_STATS);
   const [chartData, setChartData] = useState([]);
   const [recentInvoices, setRecentInvoices] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState(null);
 
-  const emptyStats = {
-    totalInvoices: 0, totalRevenue: 0, pendingAmount: 0, overdueAmount: 0,
-    paidCount: 0, unpaidCount: 0, overdueCount: 0, draftCount: 0
-  };
-
   const fetchData = useCallback(async () => {
     if (!isAuthenticated) {
       setInvoices([]);
       setClients([]);
       setPayments([]);
-      setStats(emptyStats);
+      setStats(EMPTY_STATS);
       setChartData([]);
       setRecentInvoices([]);
       setAlerts([]);
@@ -44,7 +41,7 @@ export function InvoiceProvider({ children }) {
       api.get('/invoices'),
       api.get('/clients'),
       api.get('/payments'),
-      api.get('/dashboard')
+      api.get('/dashboard'),
     ]);
 
     const [invoiceResult, clientResult, paymentResult, dashboardResult] = results;
@@ -70,7 +67,7 @@ export function InvoiceProvider({ children }) {
 
     if (dashboardResult.status === 'fulfilled') {
       const dashRes = dashboardResult.value;
-      setStats(dashRes.stats || emptyStats);
+      setStats(dashRes.stats || EMPTY_STATS);
       setChartData(dashRes.chartData || []);
       setRecentInvoices(dashRes.recentInvoices || []);
       setAlerts(dashRes.alerts || []);
@@ -88,13 +85,19 @@ export function InvoiceProvider({ children }) {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    fetchData();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) fetchData();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [fetchData]);
 
   const addInvoice = useCallback(async (invoiceData) => {
     const data = await api.post('/invoices', invoiceData);
     setInvoices(prev => [data.invoice, ...prev]);
-    fetchData(); // Refresh stats etc
+    fetchData();
     return data.invoice;
   }, [fetchData]);
 
@@ -122,7 +125,6 @@ export function InvoiceProvider({ children }) {
     let mergedClient = data.client;
     setClients(prev => prev.map(c => {
       if (c.id !== id) return c;
-
       mergedClient = {
         ...c,
         ...data.client,
@@ -142,7 +144,7 @@ export function InvoiceProvider({ children }) {
 
   const markAsPaid = useCallback(async (invoiceId, paymentDate, method) => {
     await api.post(`/invoices/${invoiceId}/pay`, { paymentDate, method });
-    fetchData(); // Refresh everything
+    fetchData();
   }, [fetchData]);
 
   const getClientInvoices = useCallback((clientId) => {
@@ -163,7 +165,7 @@ export function InvoiceProvider({ children }) {
       addClient, updateClient, deleteClient,
       markAsPaid,
       getClientInvoices, getClientPayments,
-      refreshData: fetchData
+      refreshData: fetchData,
     }}>
       {children}
     </InvoiceContext.Provider>
@@ -190,10 +192,7 @@ function buildStatsFromInvoices(invoices) {
       acc.draftCount += 1;
     }
     return acc;
-  }, {
-    totalInvoices: 0, totalRevenue: 0, pendingAmount: 0, overdueAmount: 0,
-    paidCount: 0, unpaidCount: 0, overdueCount: 0, draftCount: 0
-  });
+  }, { ...EMPTY_STATS });
 }
 
 function buildAlertsFromInvoices(invoices) {

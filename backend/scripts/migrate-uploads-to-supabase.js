@@ -2,12 +2,9 @@ import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
-import dotenv from 'dotenv';
 import pool from '../src/db/pool.js';
 import config from '../src/config/index.js';
-import { contentTypeForExtension, normalizeFileName } from '../src/services/storageService.js';
-
-dotenv.config();
+import { contentTypeForExtension, normalizeFileName } from '../src/modules/storage/storage.service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(__dirname, '..');

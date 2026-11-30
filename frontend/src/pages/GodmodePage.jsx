@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check, KeyRound, RefreshCw, Shield, X } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -14,7 +14,7 @@ export default function GodmodePage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
     if (!adminKey) {
       setMessage('Enter the godmode key to load payment requests.');
       return;
@@ -34,11 +34,11 @@ export default function GodmodePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [adminKey, status]);
 
   useEffect(() => {
     if (adminKey) loadRequests();
-  }, [status]);
+  }, [adminKey, loadRequests]);
 
   const updateRequest = async (request, action) => {
     setLoading(true);

@@ -1,9 +1,10 @@
-import { AppError, ValidationError } from './errors.js';
+import { ValidationError } from './errors.js';
 
 export function validateEmail(email) {
+    const normalized = String(email || '').trim().toLowerCase();
     const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!re.test(email)) throw new ValidationError('Invalid email address');
-    return email.toLowerCase().trim();
+    if (!re.test(normalized)) throw new ValidationError('Invalid email address');
+    return normalized;
 }
 
 export function validateRequired(fields, body) {
@@ -16,16 +17,17 @@ export function validateRequired(fields, body) {
 
 export function validateGST(gst) {
     if (!gst) return null;
+    const normalized = String(gst).trim().toUpperCase();
     const re = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$/;
-    if (!re.test(gst.toUpperCase())) throw new ValidationError('Invalid GST number format');
-    return gst.toUpperCase();
+    if (!re.test(normalized)) throw new ValidationError('Invalid GST number format');
+    return normalized;
 }
 
 export function validatePhone(phone) {
     if (!phone) return null;
-    const cleaned = phone.replace(/[\s\-\(\)]/g, '');
+    const cleaned = String(phone).replace(/[\s\-\(\)]/g, '');
     if (cleaned.length < 10) throw new ValidationError('Invalid phone number');
-    return phone.trim();
+    return String(phone).trim();
 }
 
 export function validatePositive(value, fieldName) {

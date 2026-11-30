@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { api } from '../../utils/api';
 
 const GOOGLE_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 let googleScriptPromise;
@@ -42,9 +43,18 @@ function GoogleIcon() {
 export default function GoogleSignInButton({ text = 'signin_with', onCredential, onError }) {
   const wrapperRef = useRef(null);
   const buttonRef = useRef(null);
+  const onCredentialRef = useRef(onCredential);
+  const onErrorRef = useRef(onError);
+  const initializedClientIdRef = useRef('');
+  const envClientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID || '';
+  const [clientId, setClientId] = useState(envClientId);
   const [buttonWidth, setButtonWidth] = useState(360);
   const [isUnavailable, setIsUnavailable] = useState(false);
-  const clientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID || '';
+
+  useEffect(() => {
+    onCredentialRef.current = onCredential;
+    onErrorRef.current = onError;
+  }, [onCredential, onError]);
 
   useEffect(() => {
     if (!wrapperRef.current || typeof ResizeObserver === 'undefined') return undefined;
@@ -58,50 +68,55 @@ export default function GoogleSignInButton({ text = 'signin_with', onCredential,
     return () => observer.disconnect();
   }, []);
 
-  // Initialize Google Sign-In once
+  // Resolve public Google Client ID from backend when build-time Vite env is absent
   useEffect(() => {
+    if (envClientId) return undefined;
+
     let isMounted = true;
 
-    if (!clientId) {
-      setIsUnavailable(true);
-      return undefined;
-    }
-
-    loadGoogleScript()
-      .then(() => {
-        if (!isMounted || !window.google?.accounts?.id) return;
-
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (response) => {
-            if (response?.credential) {
-              onCredential(response.credential);
-              return;
-            }
-
-            onError?.('Google did not return a sign-in credential');
-          },
-        });
+    api.get('/auth/config')
+      .then((data) => {
+        if (!isMounted) return;
+        const resolvedId = data?.googleClientId || '';
+        if (resolvedId) {
+          setClientId(resolvedId);
+        } else {
+          setIsUnavailable(true);
+        }
       })
       .catch(() => {
-        if (!isMounted) return;
-        setIsUnavailable(true);
+        if (isMounted) setIsUnavailable(true);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [clientId, onCredential, onError]);
+  }, [envClientId]);
 
-  // Render the button when dimensions or text change
+  // Initialize Google Sign-In strictly before rendering the button
   useEffect(() => {
-    let isMounted = true;
-    
     if (!clientId || isUnavailable || !buttonRef.current) return undefined;
+
+    let isMounted = true;
 
     loadGoogleScript()
       .then(() => {
         if (!isMounted || !window.google?.accounts?.id || !buttonRef.current) return;
+
+        if (initializedClientIdRef.current !== clientId) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response) => {
+              if (response?.credential) {
+                onCredentialRef.current?.(response.credential);
+                return;
+              }
+
+              onErrorRef.current?.('Google did not return a sign-in credential');
+            },
+          });
+          initializedClientIdRef.current = clientId;
+        }
 
         buttonRef.current.innerHTML = '';
         window.google.accounts.id.renderButton(buttonRef.current, {
@@ -113,18 +128,21 @@ export default function GoogleSignInButton({ text = 'signin_with', onCredential,
           text,
           width: buttonWidth,
         });
+      })
+      .catch(() => {
+        if (isMounted) setIsUnavailable(true);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [buttonWidth, clientId, text, isUnavailable]);
+  }, [buttonWidth, clientId, isUnavailable, text]);
 
   if (isUnavailable) {
     return (
       <button
         type="button"
-        onClick={() => onError?.('Google sign-in requires VITE_GOOGLE_CLIENT_ID on the frontend service')}
+        onClick={() => onErrorRef.current?.('Google sign-in is unavailable in this environment')}
         className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
       >
         <GoogleIcon />

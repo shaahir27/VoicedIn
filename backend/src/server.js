@@ -7,7 +7,6 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Ensure upload directories exist
 const uploadDirs = [
     path.join(__dirname, '..', config.uploadDir),
     path.join(__dirname, '..', config.uploadDir, 'logos'),
@@ -18,7 +17,20 @@ for (const dir of uploadDirs) {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
 
-// Verify database connection
+let server;
+
+async function shutdown(signal) {
+    console.log(`\nReceived ${signal}. Closing server gracefully...`);
+    if (server) {
+        await new Promise(resolve => server.close(resolve));
+    }
+    await pool.end().catch(() => {});
+    process.exit(0);
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
 async function start() {
     try {
         const client = await pool.connect();
@@ -33,7 +45,7 @@ async function start() {
         console.log('  Server will start but database queries will fail.');
     }
 
-    app.listen(config.port, () => {
+    server = app.listen(config.port, () => {
         console.log(`\n🚀 VoicedIn API running at http://localhost:${config.port}`);
         console.log(`   Environment: ${config.nodeEnv}`);
         console.log(`   Frontend URLs: ${config.frontendUrls.join(', ')}\n`);

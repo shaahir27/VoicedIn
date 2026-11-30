@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import Logo from '../brand/Logo';
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -20,27 +19,25 @@ export default function Footer() {
           <div>
             <h4 className="font-semibold text-white text-sm mb-4">Product</h4>
             <ul className="space-y-2.5 text-sm">
-              <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
-              <li><a href="#pricing" className="hover:text-white transition-colors">Pricing</a></li>
-              <li><Link to="/demo" className="hover:text-white transition-colors">Demo</Link></li>
-              <li><Link to="/templates" className="hover:text-white transition-colors">Templates</Link></li>
+              <li><Link to="/#features" className="hover:text-white transition-colors">Features</Link></li>
+              <li><Link to="/#pricing" className="hover:text-white transition-colors">Pricing</Link></li>
+              <li><Link to="/demo" className="hover:text-white transition-colors">Live Demo</Link></li>
             </ul>
           </div>
           <div>
-            <h4 className="font-semibold text-white text-sm mb-4">Support</h4>
+            <h4 className="font-semibold text-white text-sm mb-4">Get Started</h4>
             <ul className="space-y-2.5 text-sm">
-              <li><a href="#faq" className="hover:text-white transition-colors">FAQ</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Help Center</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Contact</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">API Docs</a></li>
+              <li><Link to="/#faq" className="hover:text-white transition-colors">FAQ</Link></li>
+              <li><Link to="/login" className="hover:text-white transition-colors">Log in</Link></li>
+              <li><Link to="/signup" className="hover:text-white transition-colors">Create Account</Link></li>
             </ul>
           </div>
           <div>
             <h4 className="font-semibold text-white text-sm mb-4">Legal</h4>
             <ul className="space-y-2.5 text-sm">
-              <li><a href="#" className="hover:text-white transition-colors">Privacy Policy</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Terms of Service</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Refund Policy</a></li>
+              <li><Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
+              <li><Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link></li>
+              <li><Link to="/refunds" className="hover:text-white transition-colors">Refund Policy</Link></li>
             </ul>
           </div>
         </div>

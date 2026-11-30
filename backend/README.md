@@ -25,6 +25,9 @@ psql -d voicedin -f src/db/seed.sql
 
 # 6. Start server
 npm run dev
+
+# 7. Run tests
+npm test
 ```
 
 ## Static Premium Payment
@@ -43,12 +46,13 @@ Premium activation is manual: after confirming payment, update the user's subscr
 
 ## Tech Stack
 - **Runtime**: Node.js (ES modules)
-- **Framework**: Express 4
+- **Framework**: Express 4 (+ Helmet & rate limiting)
 - **Database**: PostgreSQL via `pg` (Supabase Postgres recommended for production)
 - **Auth**: JWT + Google OAuth
-- **PDF**: Puppeteer
+- **PDF**: Puppeteer + deterministic PDF fallback
 - **Exports**: ExcelJS for `.xlsx` plus CSV/PDF generation
 - **File uploads**: Multer + Supabase Storage in production, local uploads as a development fallback
+- **Testing**: Vitest + Supertest
 
 ## Production Database & Storage
 
@@ -59,6 +63,8 @@ Required production settings:
 ```env
 DATABASE_URL=postgresql://...
 MIGRATION_REQUIRED_VERSION=009_enable_rls_on_hardening_tables.sql
+JWT_SECRET=your-strong-production-secret
+GODMODE_ADMIN_KEY=your-strong-admin-key
 SUPABASE_URL=https://your-project-ref.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 SUPABASE_STORAGE_PUBLIC_BUCKET=public-assets
@@ -80,6 +86,7 @@ The backfill copies matched invoice PDFs to the private bucket and business logo
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/api/health` | DB schema & Supabase health check (`?keepalive=1` also checks REST) |
 | POST | `/api/auth/signup` | Email/password signup |
 | POST | `/api/auth/login` | Email/password login |
 | POST | `/api/auth/google` | Google OAuth login |
@@ -108,6 +115,7 @@ The backfill copies matched invoice PDFs to the private bucket and business logo
 | GET | `/api/invoice-templates` | List templates |
 | POST | `/api/exports/csv` | Export CSV |
 | POST | `/api/exports/excel` | Export Excel |
+| GET | `/api/exports/download/:filename` | Download export artifact |
 | POST | `/api/share-links` | Create share link |
 | GET | `/api/share-links/:token` | Public collection view |
 | GET | `/api/subscription` | Current subscription |
@@ -125,14 +133,12 @@ The backfill copies matched invoice PDFs to the private bucket and business logo
 ## Project Structure
 ```
 src/
-├── config/          # Environment config
-├── controllers/     # Request handlers (11 files)
+├── config/          # Fail-closed env config
 ├── db/              # Pool, migrations, seed
-├── middleware/       # Auth, premium guard, errors
-├── routes/          # Express routers (12 files)
-├── services/        # Business logic (9 files)
-├── templates/       # HTML invoice templates (5)
-├── utils/           # JWT, validators, transformers
+├── middleware/      # Auth, godmode auth, premium guard, errors
+├── modules/         # Feature-sliced routes, controllers, and services
+├── shared/          # Shared PDF/browser helpers & template themes
+├── utils/           # JWT, validators, transformers, errors
 ├── app.js           # Express app setup
-└── server.js        # Entry point
+└── server.js        # Entry point with graceful shutdown
 ```

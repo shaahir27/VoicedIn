@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Check, Crown, CreditCard, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -29,7 +29,7 @@ export default function SubscriptionPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [requestingApproval, setRequestingApproval] = useState(false);
 
-  const loadSubscription = async () => {
+  const loadSubscription = useCallback(async () => {
     const [subRes, billRes] = await Promise.all([
       api.get('/subscription').catch(() => ({ subscription: null })),
       api.get('/subscription/billing-history').catch(() => ({ billingHistory: [] })),
@@ -40,7 +40,7 @@ export default function SubscriptionPage() {
     if (nextSubscription?.status === 'active') {
       refreshUser?.().catch(() => {});
     }
-  };
+  }, [refreshUser]);
 
   useEffect(() => {
     (async () => {
@@ -52,7 +52,7 @@ export default function SubscriptionPage() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [loadSubscription]);
 
   const refreshStatus = async () => {
     setRefreshing(true);

@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import { api } from '../utils/api';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { api, UNAUTHORIZED_EVENT } from '../utils/api';
 import { clearAuthToken, getAuthToken, setAuthToken } from '../utils/authToken';
 
 const AuthContext = createContext(null);
@@ -7,28 +7,46 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isDemo, setIsDemo] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => Boolean(getAuthToken()));
 
   const resolveIsDemo = (account) => {
     const status = account?.plan || account?.subscriptionStatus || account?.subscription_status || '';
     return status === 'demo' || status.includes('demo');
   };
 
+  const logout = useCallback(() => {
+    clearAuthToken();
+    setUser(null);
+    setIsDemo(false);
+  }, []);
+
+  useEffect(() => {
+    const handleUnauthorized = () => logout();
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [logout]);
+
   useEffect(() => {
     const token = getAuthToken();
-    if (token) {
-      api.get('/users/me')
-        .then(data => {
-          setUser(data.user);
-          setIsDemo(resolveIsDemo(data.user));
-        })
-        .catch(() => {
-          clearAuthToken();
-        })
-        .finally(() => setIsLoading(false));
-    } else {
-      setIsLoading(false);
-    }
+    if (!token) return undefined;
+
+    let isMounted = true;
+    api.get('/users/me')
+      .then(data => {
+        if (!isMounted) return;
+        setUser(data.user);
+        setIsDemo(resolveIsDemo(data.user));
+      })
+      .catch(() => {
+        clearAuthToken();
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const refreshUser = async () => {
@@ -46,15 +64,10 @@ export function AuthProvider({ children }) {
   };
 
   const loginDemo = async () => {
-    try {
-      const data = await api.post('/auth/login', { email: 'alex@freelance.io', password: 'demo123' });
-      setAuthToken(data.token, true);
-      setUser(data.user);
-      setIsDemo(true);
-    } catch (err) {
-      console.error('Demo login failed', err);
-      throw err;
-    }
+    const data = await api.post('/auth/login', { email: 'alex@freelance.io', password: 'demo123' });
+    setAuthToken(data.token, true);
+    setUser(data.user);
+    setIsDemo(true);
   };
 
   const signup = async (name, email, password) => {
@@ -73,12 +86,6 @@ export function AuthProvider({ children }) {
 
   const forgotPassword = async (email) => {
     await api.post('/auth/forgot-password', { email });
-  };
-
-  const logout = () => {
-    clearAuthToken();
-    setUser(null);
-    setIsDemo(false);
   };
 
   return (

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import Logo from '../brand/Logo';
 import Button from '../ui/Button';
@@ -7,7 +7,6 @@ import Button from '../ui/Button';
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const location = useLocation();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -16,9 +15,9 @@ export default function Navbar() {
   }, []);
 
   const links = [
-    { label: 'Features', href: '#features' },
-    { label: 'Pricing', href: '#pricing' },
-    { label: 'FAQ', href: '#faq' },
+    { label: 'Features', to: '/#features' },
+    { label: 'Pricing', to: '/#pricing' },
+    { label: 'FAQ', to: '/#faq' },
   ];
 
   return (
@@ -32,9 +31,9 @@ export default function Navbar() {
           {/* Desktop links */}
           <div className="hidden md:flex items-center gap-8">
             {links.map(link => (
-              <a key={link.label} href={link.href} className="text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors">
+              <Link key={link.label} to={link.to} className="text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors">
                 {link.label}
-              </a>
+              </Link>
             ))}
           </div>
 
@@ -60,14 +59,14 @@ export default function Navbar() {
         <div className="md:hidden bg-white border-t border-slate-100 animate-fade-in">
           <div className="px-4 py-4 space-y-3">
             {links.map(link => (
-              <a
+              <Link
                 key={link.label}
-                href={link.href}
+                to={link.to}
                 className="block px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-50 rounded-xl"
                 onClick={() => setMobileOpen(false)}
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
             <hr className="border-slate-100" />
             <div className="flex flex-col gap-2 pt-2">

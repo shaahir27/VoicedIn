@@ -1,0 +1,112 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every Sunday, Tuesday, and Thursday at 06:00 UTC (11:30 IST).
+    # Keeps Supabase well inside its 7-day free-tier inactivity window.
+    - cron: '0 6 * * 0,2,4'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Ping VoicedIn backend health & database
+        env:
+          HEALTH_URL: ${{ vars.VOICEDIN_HEALTH_URL || 'https://voicedin.onrender.com/api/health?keepalive=1' }}
+        run: |
+          set -euo pipefail
+
+          max_attempts=4
+          attempt=1
+          body_file="/tmp/voicedin-health.json"
+
+          while [ "$attempt" -le "$max_attempts" ]; do
+            echo "Attempt $attempt/$max_attempts: GET $HEALTH_URL"
+            status_code="000"
+            if code=$(curl -sS -o "$body_file" -w "%{http_code}" --max-time 60 "$HEALTH_URL"); then
+              status_code="$code"
+            fi
+            echo "HTTP status: $status_code"
+
+            if [ "$status_code" = "200" ]; then
+              node -e '
+                const fs = require("fs");
+                const payload = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                if (payload.status !== "ok" || payload.database !== "ok") {
+                  console.error("Unexpected health payload:", payload);
+                  process.exit(1);
+                }
+                console.log("Health check OK:", {
+                  status: payload.status,
+                  database: payload.database,
+                  latestMigration: payload.latestMigration,
+                  storageReady: payload.storage?.bucketsReady ?? false,
+                  rest: payload.rest ?? null,
+                  timestamp: payload.timestamp
+                });
+                if (payload.rest?.enabled && payload.rest?.ok === false) {
+                  console.warn("Warning: Supabase PostgREST ping failed:", payload.rest.error);
+                }
+              ' "$body_file"
+              exit 0
+            fi
+
+            if [ -s "$body_file" ]; then
+              cat "$body_file"
+              echo ""
+            fi
+
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Waiting 20s before retry (Render cold start or transient error)..."
+              sleep 20
+            fi
+
+            attempt=$((attempt + 1))
+          done
+
+          echo "Backend health keep-alive failed after $max_attempts attempts."
+          exit 1
+
+      - name: Ping Supabase PostgREST directly (optional backup)
+        if: always()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "Direct Supabase secrets not configured; skipping optional direct REST ping."
+            exit 0
+          fi
+
+          endpoint="${SUPABASE_URL%/}/rest/v1/schema_migrations?select=filename&limit=1"
+          body_file="/tmp/supabase-rest.json"
+
+          status_code="000"
+          if code=$(curl -sS -o "$body_file" -w "%{http_code}" --max-time 30 \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            "$endpoint"); then
+            status_code="$code"
+          fi
+
+          echo "Direct Supabase REST HTTP status: $status_code"
+          if [ "$status_code" != "200" ]; then
+            if [ -s "$body_file" ]; then
+              cat "$body_file"
+              echo ""
+            fi
+            exit 1
+          fi
+
+          echo "Direct Supabase REST ping succeeded."

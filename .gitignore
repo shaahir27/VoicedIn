@@ -2,6 +2,16 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.vite/
+*.zip
+
+# Local environment files (keep tracked *.env.example and frontend/.env.production)
+/.env
+/.env.*
+!/.env.example
+backend/.env
+frontend/.env
+*.local
 
 backend/instance/
 backend/*.log
@@ -14,5 +24,10 @@ backend/uploads/logos/*
 
 frontend/dist/
 frontend/*.log
+coverage/
 
-*.zip
+# Graphify internal scratch state (keep graph.json & GRAPH_REPORT.md shareable)
+graphify-out/.graphify_*
+graphify-out/cache/
+graphify-out/.needs_update
+graphify-out/graph.html

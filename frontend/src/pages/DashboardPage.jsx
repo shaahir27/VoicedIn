@@ -6,7 +6,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import { useInvoices } from '../context/InvoiceContext';
 import { formatCurrency } from '../utils/formatCurrency';
-import { formatDate, daysUntil, getRelativeTime, isOverdue } from '../utils/dateHelpers';
+import { formatDate, daysUntil, getRelativeTime } from '../utils/dateHelpers';
 
 export default function DashboardPage() {
   const { invoices, stats, chartData, recentInvoices: ctxRecent, alerts: ctxAlerts, loadingData, dataError } = useInvoices();
